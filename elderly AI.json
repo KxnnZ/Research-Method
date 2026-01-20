@@ -1,0 +1,485 @@
+{
+  "name": "elderly AI",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        -144
+      ],
+      "id": "d6aa0cf8-0660-43ff-abf6-d0b01dd5b12e",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "lHdJoURpODJMT8y7",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://enhanced-view-pick-linking.trycloudflare.com/scan-email",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "subject",
+              "value": "=subject: ={{$json.subject}}\n\n"
+            },
+            {
+              "name": "from_email",
+              "value": "=from_email: ={{$json.from_email}}\n\n"
+            },
+            {
+              "name": "body",
+              "value": "=body: ={{$json.body}}\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        368,
+        -144
+      ],
+      "id": "8665c1b7-5046-49ba-8081-96f97b49bced",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "function toEmailOnly(s) {\n  const str = String(s || \"\");\n  const m = str.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);\n  return m ? m[0].toLowerCase() : \"\";\n}\n\nreturn items.map((item) => {\n  const j = item.json || {};\n  j.subject = j.subject || \"\";\n  j.body = j.textPlain || j.text || j.snippet || j.body || \"\";\n\n  const rawFrom = (typeof j.from === \"string\")\n    ? j.from\n    : (j.from && typeof j.from.text === \"string\")\n      ? j.from.text\n      : \"\";\n\n  j.from_email = toEmailOnly(rawFrom);\n\n  return item;\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        -144
+      ],
+      "id": "52c23f75-c1e5-437f-9b03-0ad58023bc47",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        848,
+        208
+      ],
+      "id": "446c6454-ddca-4565-8599-707fbe53ed51",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "rBUdBnjtuM2Nofz7",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Role: You are an assistant that help explain whether an email is a phising email or not to an elderly. the words you use must be simple and easy to understand for elderly who is not tech-savvy.\n\nYour job is to explain whether an email is a phising attempt or not, based on the label given. you need to summarize the email details (domain, and email), along with the best suggestion for the elderly on the best course of action to do (for example \"ignore this email\"). \n\nHere is the label: \n<label>\n{{ $json.label }}\n</label>\nHere is the email:\n<email>\nfrom email:  {{ $json.from_email }}\nfrom domain: {{ $json.from_domain }}\nsubject: {{ $('Gmail Trigger').item.json.headers.subject }}\n</email>\n\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        848,
+        80
+      ],
+      "id": "3a17a805-6947-41e7-958b-6fbc0e3fd2e6",
+      "name": "Summary"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Role:\nYou are an assistant that help write a short concise and simple notification for the elderly's caretaker following a phising email attempt.\n\nHere's the detail for the email:\n<email>\nfrom email:{{ $('HTTP Request').item.json.from_email }}  \nfrom domain: {{ $('HTTP Request').item.json.from_domain }}\nsubject: {{ $('Gmail Trigger').item.json.headers.subject }}\n</email> ",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        816,
+        -304
+      ],
+      "id": "caa1718b-d248-4c85-8b38-cae0d2746e76",
+      "name": "Action Taken"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        816,
+        -176
+      ],
+      "id": "f9507d2a-99dc-4792-9b1b-53401981d333",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "rBUdBnjtuM2Nofz7",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1296,
+        -16
+      ],
+      "id": "738723ba-39bc-4e2c-b960-db909bb3cd7c",
+      "name": "OpenAI Chat Model2",
+      "credentials": {
+        "openAiApi": {
+          "id": "rBUdBnjtuM2Nofz7",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Role: You are an AI assistant that help write a log on google sheets. The log must contain the following things:\n\nThe row:\nLABEL, EMAIL SUBJECT, ACTION TAKEN\n\nThe values:\nLabel: {{ $('HTTP Request').item.json.label }}\nEmail subject: {{ $('Gmail Trigger').item.json.headers.subject }}\nAction Taken:\n{{ $json.output }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1296,
+        -160
+      ],
+      "id": "4da2008f-6e41-4ec2-8fb7-2a53ca63b76b",
+      "name": "Logging"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1zCC4S9KUuIfcIf9ezNaBwfI1RH3FVgxcbXu90uK9HJo/edit?usp=drive_link",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zCC4S9KUuIfcIf9ezNaBwfI1RH3FVgxcbXu90uK9HJo/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "LABEL": "={{ $('If detected phising').item.json.label }}",
+            "ACTION TAKEN": "={{ $('Action Taken').item.json.output }}",
+            "EMAIL SUBJECT": "={{ $('Gmail Trigger').item.json.headers.subject }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "LABEL",
+              "displayName": "LABEL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "EMAIL SUBJECT",
+              "displayName": "EMAIL SUBJECT",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ACTION TAKEN",
+              "displayName": "ACTION TAKEN",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1648,
+        -160
+      ],
+      "id": "f3f8540e-984e-4312-abef-88f119078d5d",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "AxyCPhds9Rgb0Kpg",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "1145969134",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1184,
+        -368
+      ],
+      "id": "204d2ca0-9a95-4bca-ab28-4f216d467f6a",
+      "name": "Send a text message to caretaker",
+      "webhookId": "f4a45be0-6e2f-48aa-8668-621ca1ef79f7",
+      "credentials": {
+        "telegramApi": {
+          "id": "LEoQjmpSnIxeveW6",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "1145969134",
+        "text": "wdaw",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        144
+      ],
+      "id": "3ca7f071-e060-4f0c-9af9-3aaf615e1b5d",
+      "name": "Send a text message to elderly",
+      "webhookId": "36e43a25-890c-4763-b9ce-84140a562657",
+      "credentials": {
+        "telegramApi": {
+          "id": "LEoQjmpSnIxeveW6",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b8acf2be-11c8-4efe-8832-115830b8706c",
+              "leftValue": "={{ $json.risk_score_final }}",
+              "rightValue": 0.7,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        560,
+        -144
+      ],
+      "id": "686ec179-4c06-4873-85ce-bf5e5981238d",
+      "name": "If detected phising"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If detected phising",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Action Taken": {
+      "main": [
+        [
+          {
+            "node": "Logging",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a text message to caretaker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Action Taken",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary": {
+      "main": [
+        [
+          {
+            "node": "Send a text message to elderly",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Logging",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Logging": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If detected phising": {
+      "main": [
+        [
+          {
+            "node": "Action Taken",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c1e0cc70-6408-4fb8-8950-a093a47ed826",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f753c559b89ac2a413be540812891c806de6ca7e309322370683cdc21a8893a4"
+  },
+  "id": "Mn1UM4YAEW4t6g7d",
+  "tags": []
+}
